@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Particle Playground</title>
+    <style>
+        /* ===== RESET & BASE ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a0f;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+        }
+
+        /* ===== CANVAS ===== */
+        #canvas {
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            cursor: crosshair;
+            z-index: 1;
+        }
+
+        /* ===== INFO OVERLAY (FPS + Particle Count) ===== */
+        #info {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 14px;
+            font-weight: 400;
+            letter-spacing: 0.5px;
+            text-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+            pointer-events: none;
+            line-height: 1.6;
+            font-variant-numeric: tabular-nums;
+            backdrop-filter: blur(4px);
+            padding: 8px 16px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        #info span {
+            display: inline-block;
+            min-width: 60px;
+        }
+        #info .label {
+            opacity: 0.5;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* ===== CONTROL PANEL ===== */
+        #controls {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 10;
+            background: rgba(12, 12, 20, 0.72);
+            backdrop-filter: blur(18px) saturate(1.4);
+            -webkit-backdrop-filter: blur(18px) saturate(1.4);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            border-radius: 18px;
+            padding: 24px 28px 28px 28px;
+            min-width: 220px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+            transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+        #controls:hover {
+            transform: scale(1.01);
+        }
+
+        #controls .title {
+            color: rgba(255, 255, 255, 0.25);
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2.5px;
+            margin-bottom: 18px;
+            text-align: center;
+            font-weight: 600;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            padding-bottom: 12px;
+        }
+
+        .control-group {
+            margin-bottom: 16px;
+        }
+        .control-group:last-of-type {
+            margin-bottom: 18px;
+        }
+
+        .control-group label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: rgba(255, 255, 255, 0.55);
+            font-size: 12px;
+            font-weight: 400;
+            letter-spacing: 0.3px;
+            margin-bottom: 5px;
+        }
+        .control-group label .value {
+            color: rgba(255, 255, 255, 0.8);
+            font-weight: 600;
+            font-size: 13px;
+            min-width: 32px;
+            text-align: right;
+        }
+
+        /* Custom Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            border-radius: 4px;
+            outline: none;
+            background: rgba(255, 255, 255, 0.08);
+            transition: background 0.2s;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(120, 120, 255, 0.3), 0 2px 8px rgba(0, 0, 0, 0.5);
+            transition: transform 0.15s, box-shadow 0.15s;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            box-shadow: 0 0 30px rgba(120, 120, 255, 0.5), 0 2px 12px rgba(0, 0, 0, 0.6);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 0 20px rgba(120, 120, 255, 0.3);
+        }
+
+        /* Buttons row */
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 4px;
+        }
+
+        .btn {
+            flex: 1;
+            min-width: 44px;
+            padding: 8px 6px;
+            border: none;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: rgba(255, 255, 255, 0.04);
+            color: rgba(255, 255, 255, 0.5);
+            letter-spacing: 0.3px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            font-family: inherit;
+        }
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Theme buttons */
+        .btn-theme {
+            flex: 1;
+            min-width: 36px;
+            padding: 8px 4px;
+            border-radius: 10px;
+            border: 2px solid transparent;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.25s ease;
+            background: rgba(255, 255, 255, 0.03);
+            color: rgba(255, 255, 255, 0.3);
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .btn-theme:hover {
+            transform: translateY(-2px);
+            color: #fff;
+        }
+        .btn-theme.active {
+            border-color: rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.06);
+            color: #fff;
+            box-shadow: 0 0 30px rgba(120, 120, 255, 0.08);
+        }
+        .btn-theme .dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-left: 4px;
+            vertical-align: middle;
+            box-shadow: 0 0 12px rgba(255, 255, 255, 0.1);
+        }
+
+        .btn-clear {
+            background: rgba(255, 60, 60, 0.06);
+            color: rgba(255, 100, 100, 0.5);
+            border-color: rgba(255, 60, 60, 0.08);
+            flex: 0.6;
+        }
+        .btn-clear:hover {
+            background: rgba(255, 60, 60, 0.12);
+            color: #ff6b6b;
+            border-color: rgba(255, 60, 60, 0.15);
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 600px) {
+            #controls {
+                bottom: 16px;
+                right: 16px;
+                left: 16px;
+                padding: 18px 20px 22px 20px;
+                min-width: unset;
+                border-radius: 14px;
+            }
+            #controls .title {
+                font-size: 9px;
+                margin-bottom: 14px;
+            }
+            .control-group label {
+                font-size: 11px;
+            }
+            .btn {
+                font-size: 11px;
+                padding: 6px 4px;
+                min-width: 32px;
+            }
+            .btn-theme {
+                font-size: 11px;
+                padding: 6px 4px;
+                min-width: 28px;
+            }
+            #info {
+                top: 12px;
+                left: 12px;
+                font-size: 12px;
+                padding: 6px 12px;
+            }
+        }
+
+        @media (max-width: 400px) {
+            #controls {
+                padding: 14px 14px 18px 14px;
+                bottom: 10px;
+                right: 10px;
+                left: 10px;
+            }
+            .btn-row {
+                gap: 5px;
+            }
+            .btn-theme {
+                font-size: 10px;
+                padding: 5px 2px;
+                min-width: 24px;
+            }
+            .btn-theme .dot {
+                width: 8px;
+                height: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== CANVAS ===== -->
+    <canvas id="canvas"></canvas>
+
+    <!-- ===== INFO ===== -->
+    <div id="info">
+        <div><span class="label">FPS</span> <span id="fpsDisplay">--</span></div>
+        <div><span class="label">ذرات</span> <span id="particleCount">0</span></div>
+    </div>
+
+    <!-- ===== CONTROL PANEL ===== -->
+    <div id="controls">
+        <div class="title">✦ Particle Playground</div>
+
+        <!-- Slider: تعداد ذرات -->
+        <div class="control-group">
+            <label>
+                <span>تعداد ذرات</span>
+                <span class="value" id="countLabel">80</span>
+            </label>
+            <input type="range" id="countSlider" min="10" max="200" value="80" step="1" />
+        </div>
+
+        <!-- Slider: گرانش -->
+        <div class="control-group">
+            <label>
+                <span>گرانش</span>
+                <span class="value" id="gravityLabel">0.6</span>
+            </label>
+            <input type="range" id="gravitySlider" min="0" max="2" value="0.6" step="0.01" />
+        </div>
+
+        <!-- Theme buttons -->
+        <div class="control-group">
+            <label style="margin-bottom:6px;"><span>تم</span></label>
+            <div class="btn-row" id="themeRow">
+                <button class="btn-theme active" data-theme="neon">
+                    <span class="dot" style="background:linear-gradient(135deg,#ff00cc,#00ffff);"></span> نئون
+                </button>
+                <button class="btn-theme" data-theme="fire">
+                    <span class="dot" style="background:linear-gradient(135deg,#ff4400,#ffcc00);"></span> آتش
+                </button>
+                <button class="btn-theme" data-theme="ice">
+                    <span class="dot" style="background:linear-gradient(135deg,#00ccff,#ffffff);"></span> یخ
+                </button>
+                <button class="btn-clear btn" id="clearBtn">✕ پاک</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ============================================================
+           PARTICLE PLAYGROUND — Full Implementation
+           ============================================================ */
+
+        // ===== CANVAS SETUP =====
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        let W, H;
+
+        function resizeCanvas() {
+            W = canvas.width = window.innerWidth;
+            H = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // ===== DOM REFS =====
+        const fpsDisplay = document.getElementById('fpsDisplay');
+        const particleCountEl = document.getElementById('particleCount');
+        const countSlider = document.getElementById('countSlider');
+        const countLabel = document.getElementById('countLabel');
+        const gravitySlider = document.getElementById('gravitySlider');
+        const gravityLabel = document.getElementById('gravityLabel');
+        const themeButtons = document.querySelectorAll('.btn-theme');
+        const clearBtn = document.getElementById('clearBtn');
+
+        // ===== STATE =====
+        let particles = [];
+        let spawnCount = parseInt(countSlider.value, 10);
+        let gravity = parseFloat(gravitySlider.value);
+        let currentTheme = 'neon';
+
+        // ===== THEMES =====
+        const THEMES = {
+            neon: {
+                name: 'نئون',
+                colors: [
+                    '#ff0080', '#ff00cc', '#cc00ff',
+                    '#00ffff', '#00ffcc', '#ffcc00',
+                    '#ff66ff', '#66ffcc'
+                ],
+                glowColor: 'rgba(200,0,255,0.15)',
+                bg: '#0a0a0f',
+                trail: 'rgba(10,10,15,0.08)',
+                particleGlow: 'rgba(200,0,255,0.4)',
+            },
+            fire: {
+                name: 'آتش',
+                colors: [
+                    '#ff2200', '#ff4400', '#ff6600',
+                    '#ff8800', '#ffaa00', '#ffcc00',
+                    '#ff3300', '#ff5500'
+                ],
+                glowColor: 'rgba(255,80,0,0.15)',
+                bg: '#0f0806',
+                trail: 'rgba(15,8,6,0.09)',
+                particleGlow: 'rgba(255,80,0,0.4)',
+            },
+            ice: {
+                name: 'یخ',
+                colors: [
+                    '#0088ff', '#00aaff', '#00ccff',
+                    '#66ddff', '#88eeff', '#ffffff',
+                    '#00bbff', '#44ddff'
+                ],
+                glowColor: 'rgba(0,150,255,0.12)',
+                bg: '#060a12',
+                trail: 'rgba(6,10,18,0.08)',
+                particleGlow: 'rgba(0,150,255,0.35)',
+            }
+        };
+
+        // ===== PARTICLE CLASS =====
+        class Particle {
+            constructor(x, y, themeColors, radius) {
+                this.x = x;
+                this.y = y;
+                // velocity: random direction, speed 2~10
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2 + Math.random() * 8;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed - 1.5; // slight upward bias
+                this.radius = radius || (2.5 + Math.random() * 4.5);
+                // pick a random color from the theme
+                this.color = themeColors[Math.floor(Math.random() * themeColors.length)];
+                // small random variation for hue
+                this.bounceEnergy = 0.65 + Math.random() * 0.20; // energy loss on bounce
+                this.friction = 0.997 + Math.random() * 0.002; // air friction
+            }
+
+            update(gravityVal, dt) {
+                // Apply gravity (scaled by dt for frame-rate independence)
+                const g = gravityVal * 60 * dt;
+                this.vy += g;
+
+                // Air friction
+                this.vx *= Math.pow(this.friction, dt * 60);
+                this.vy *= Math.pow(this.friction, dt * 60);
+
+                // Move
+                this.x += this.vx * dt * 60;
+                this.y += this.vy * dt * 60;
+
+                // Edge bounce (with energy loss)
+                const r = this.radius;
+                if (this.x - r < 0) {
+                    this.x = r;
+                    this.vx = -this.vx * this.bounceEnergy;
+                } else if (this.x + r > W) {
+                    this.x = W - r;
+                    this.vx = -this.vx * this.bounceEnergy;
+                }
+                if (this.y - r < 0) {
+                    this.y = r;
+                    this.vy = -this.vy * this.bounceEnergy;
+                } else if (this.y + r > H) {
+                    this.y = H - r;
+                    this.vy = -this.vy * this.bounceEnergy;
+                }
+
+                // Clamp velocity to prevent explosion
+                const maxSpeed = 25;
+                const spd = Math.hypot(this.vx, this.vy);
+                if (spd > maxSpeed) {
+                    this.vx = (this.vx / spd) * maxSpeed;
+                    this.vy = (this.vy / spd) * maxSpeed;
+                }
+            }
+
+            draw(ctx, theme) {
+                const glow = theme.particleGlow || 'rgba(255,255,255,0.2)';
+                // Outer glow
+                ctx.save();
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 18;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                // Inner bright core
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius * 0.45, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255,255,255,0.7)';
+                ctx.fill();
+                ctx.restore();
+
+                // Extra glow ring (subtle)
+                ctx.save();
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 40;
+                ctx.globalAlpha = 0.15;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius * 1.8, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // ===== SPAWN PARTICLES =====
+        function spawnParticles(x, y, count, themeName) {
+            const theme = THEMES[themeName] || THEMES.neon;
+            const colors = theme.colors;
+            for (let i = 0; i < count; i++) {
+                // Slight random offset from click point
+                const ox = (Math.random() - 0.5) * 8;
+                const oy = (Math.random() - 0.5) * 8;
+                const radius = 2 + Math.random() * 5;
+                const p = new Particle(x + ox, y + oy, colors, radius);
+                particles.push(p);
+            }
+        }
+
+        // ===== CLEAR =====
+        function clearParticles() {
+            particles = [];
+            // Also clear the canvas visually
+            const theme = THEMES[currentTheme] || THEMES.neon;
+            ctx.fillStyle = theme.bg;
+            ctx.fillRect(0, 0, W, H);
+        }
+
+        // ===== RENDER LOOP =====
+        let lastTime = 0;
+        let frameCount = 0;
+        let fpsTimer = 0;
+        let currentFPS = 0;
+
+        function render(timestamp) {
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+            lastTime = timestamp;
+
+            // FPS counter
+            frameCount++;
+            if (timestamp - fpsTimer >= 1000) {
+                currentFPS = frameCount;
+                frameCount = 0;
+                fpsTimer = timestamp;
+                fpsDisplay.textContent = currentFPS;
+            }
+
+            // Update particle count display
+            particleCountEl.textContent = particles.length;
+
+            // --- Draw ---
+            const theme = THEMES[currentTheme] || THEMES.neon;
+
+            // 1. Trail overlay (semi-transparent)
+            ctx.fillStyle = theme.trail;
+            ctx.fillRect(0, 0, W, H);
+
+            // 2. Draw all particles
+            const gravityVal = parseFloat(gravitySlider.value);
+            for (const p of particles) {
+                p.update(gravityVal, dt);
+                p.draw(ctx, theme);
+            }
+
+            // 3. Subtle ambient glow overlay (from theme)
+            // (already handled per-particle)
+
+            requestAnimationFrame(render);
+        }
+
+        // ===== EVENT: Click to spawn =====
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const count = parseInt(countSlider.value, 10);
+            spawnParticles(x, y, count, currentTheme);
+        });
+
+        // Touch support for mobile
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            const x = touch.clientX - rect.left;
+            const y = touch.clientY - rect.top;
+            const count = parseInt(countSlider.value, 10);
+            spawnParticles(x, y, count, currentTheme);
+        }, { passive: false });
+
+        // ===== CONTROLS =====
+
+        // Slider: count
+        countSlider.addEventListener('input', () => {
+            countLabel.textContent = countSlider.value;
+            spawnCount = parseInt(countSlider.value, 10);
+        });
+
+        // Slider: gravity
+        gravitySlider.addEventListener('input', () => {
+            gravityLabel.textContent = parseFloat(gravitySlider.value).toFixed(2);
+        });
+
+        // Theme buttons
+        themeButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                themeButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentTheme = btn.dataset.theme;
+                // Update background immediately
+                const theme = THEMES[currentTheme];
+                // Clear with new bg color
+                ctx.fillStyle = theme.bg;
+                ctx.fillRect(0, 0, W, H);
+            });
+        });
+
+        // Clear button
+        clearBtn.addEventListener('click', () => {
+            clearParticles();
+            // Also reset the background to current theme
+            const theme = THEMES[currentTheme];
+            ctx.fillStyle = theme.bg;
+            ctx.fillRect(0, 0, W, H);
+        });
+
+        // ===== INIT =====
+        // Set initial background
+        const initTheme = THEMES.neon;
+        ctx.fillStyle = initTheme.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Spawn a few particles at start for demo
+        for (let i = 0; i < 60; i++) {
+            const x = Math.random() * W;
+            const y = Math.random() * H;
+            const colors = initTheme.colors;
+            const p = new Particle(x, y, colors, 2 + Math.random() * 4);
+            p.vx = (Math.random() - 0.5) * 4;
+            p.vy = (Math.random() - 0.5) * 4 - 1;
+            particles.push(p);
+        }
+
+        // Start the loop
+        requestAnimationFrame(render);
+
+        // ===== HANDLE WINDOW RESIZE (re-draw bg) =====
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            const theme = THEMES[currentTheme];
+            ctx.fillStyle = theme.bg;
+            ctx.fillRect(0, 0, W, H);
+        });
+
+        // ===== KEYBOARD SHORTCUT: 'c' to clear =====
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'c' || e.key === 'C') {
+                clearParticles();
+                const theme = THEMES[currentTheme];
+                ctx.fillStyle = theme.bg;
+                ctx.fillRect(0, 0, W, H);
+                e.preventDefault();
+            }
+        });
+
+        // ===== SMALL EXTRA: background particles subtle movement =====
+        // (already handled by the particle system)
+        console.log('✦ Particle Playground loaded — click to explode!');
+    </script>
+</body>
+</html>
